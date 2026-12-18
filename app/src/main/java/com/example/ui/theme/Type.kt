@@ -24,6 +24,24 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Medium)
 )
 
+val BebasNeueFamily = FontFamily(
+    Font(R.font.bebas_neue, FontWeight.Normal),
+    Font(R.font.bebas_neue, FontWeight.Bold)
+)
+
+val OswaldFamily = FontFamily(
+    Font(R.font.oswald, FontWeight.Normal),
+    Font(R.font.oswald, FontWeight.SemiBold),
+    Font(R.font.oswald, FontWeight.Bold)
+)
+
+val InterFamily = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold)
+)
+
 val NeonGravesTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = OrbitronFamily,

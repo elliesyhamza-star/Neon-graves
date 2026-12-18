@@ -107,17 +107,11 @@ object MeshBuilder {
     fun createUnitBox(uScale: Float = 1f, vScale: Float = 1f): GlMesh {
         val verts = mutableListOf<Float>()
         val h = 0.5f
-        // Front (+Z)
         verts.pushQuad(-h, -h, h, 0f, vScale, h, -h, h, uScale, vScale, h, h, h, uScale, 0f, -h, h, h, 0f, 0f, 0f, 0f, 1f)
-        // Back (-Z)
         verts.pushQuad(h, -h, -h, 0f, vScale, -h, -h, -h, uScale, vScale, -h, h, -h, uScale, 0f, h, h, -h, 0f, 0f, 0f, 0f, -1f)
-        // Right (+X)
         verts.pushQuad(h, -h, h, 0f, vScale, h, -h, -h, uScale, vScale, h, h, -h, uScale, 0f, h, h, h, 0f, 0f, 1f, 0f, 0f)
-        // Left (-X)
         verts.pushQuad(-h, -h, -h, 0f, vScale, -h, -h, h, uScale, vScale, -h, h, h, uScale, 0f, -h, h, -h, 0f, 0f, -1f, 0f, 0f)
-        // Top (+Y)
         verts.pushQuad(-h, h, h, 0f, 1f, h, h, h, 1f, 1f, h, h, -h, 1f, 0f, -h, h, -h, 0f, 0f, 0f, 1f, 0f)
-        // Bottom (-Y)
         verts.pushQuad(-h, -h, -h, 0f, 1f, h, -h, -h, 1f, 1f, h, -h, h, 1f, 0f, -h, -h, h, 0f, 0f, 0f, -1f, 0f)
         return upload(verts.toFloatArray())
     }
@@ -135,41 +129,47 @@ object MeshBuilder {
     }
 
     /**
-     * Sculpted aerodynamic flying hovercar chassis (+Z is forward nose).
+     * Sculpted widebody aerodynamic hovercar chassis (+Z is forward nose) with front splitter,
+     * flared wheel-arch pods, vented cowl, and twin rear diffuser fins.
      */
     fun createHovercarChassis(): GlMesh {
         val v = mutableListOf<Float>()
-        // Main fuselage vertices (sleek wedge nose at +Z=2.4, rear engine deck at -Z=-2.2)
-        val nw = 0.72f; val mw = 1.05f; val rw = 1.12f
-        val yBot = -0.32f; val yNose = 0.10f; val yMid = 0.36f; val yRear = 0.42f
+        val nw = 0.74f; val mw = 1.08f; val rw = 1.15f
+        val yBot = -0.32f; val yNose = 0.12f; val yMid = 0.38f; val yRear = 0.44f
 
-        // Bottom pan
-        v.pushQuad(-nw, yBot, 2.25f, 0f, 0f, nw, yBot, 2.25f, 1f, 0f, rw, yBot, -2.15f, 1f, 1f, -rw, yBot, -2.15f, 0f, 1f, 0f, -1f, 0f)
-        // Hood slope (nose -> mid deck)
-        v.pushQuad(-mw, yMid, 0.55f, 0f, 0.4f, mw, yMid, 0.55f, 1f, 0.4f, nw, yNose, 2.35f, 0.85f, 0f, -nw, yNose, 2.35f, 0.15f, 0f, 0f, 0.92f, 0.38f)
-        // Rear deck
-        v.pushQuad(-rw, yRear, -2.20f, 0f, 1f, rw, yRear, -2.20f, 1f, 1f, mw, yMid, 0.55f, 1f, 0.4f, -mw, yMid, 0.55f, 0f, 0.4f, 0f, 1f, -0.05f)
-        // Front bumper
-        v.pushQuad(-nw, yBot, 2.25f, 0f, 1f, nw, yBot, 2.25f, 1f, 1f, nw, yNose, 2.35f, 1f, 0f, -nw, yNose, 2.35f, 0f, 0f, 0f, -0.1f, 1f)
-        // Rear engine bulkhead
-        v.pushQuad(rw, yBot, -2.15f, 0f, 1f, -rw, yBot, -2.15f, 1f, 1f, -rw, yRear, -2.20f, 1f, 0f, rw, yRear, -2.20f, 0f, 0f, 0f, 0f, -1f)
+        // Bottom pan & front aero splitter lip
+        v.pushQuad(-nw, yBot, 2.30f, 0f, 0f, nw, yBot, 2.30f, 1f, 0f, rw, yBot, -2.18f, 1f, 1f, -rw, yBot, -2.18f, 0f, 1f, 0f, -1f, 0f)
+        v.pushQuad(-0.92f, yBot - 0.04f, 2.52f, 0f, 0f, 0.92f, yBot - 0.04f, 2.52f, 1f, 0f, nw, yBot, 2.25f, 1f, 0.2f, -nw, yBot, 2.25f, 0f, 0.2f, 0f, 0.9f, 0.4f)
 
-        // Left side flank
-        v.pushTriangleAutoNormal(-nw, yBot, 2.25f, 0f, 1f, -nw, yNose, 2.35f, 0f, 0f, -mw, yMid, 0.55f, 0.5f, 0f)
-        v.pushTriangleAutoNormal(-nw, yBot, 2.25f, 0f, 1f, -mw, yMid, 0.55f, 0.5f, 0f, -rw, yBot, -2.15f, 1f, 1f)
-        v.pushTriangleAutoNormal(-rw, yBot, -2.15f, 1f, 1f, -mw, yMid, 0.55f, 0.5f, 0f, -rw, yRear, -2.20f, 1f, 0f)
+        // Hood slope & rear engine deck
+        v.pushQuad(-mw, yMid, 0.55f, 0f, 0.4f, mw, yMid, 0.55f, 1f, 0.4f, nw, yNose, 2.38f, 0.85f, 0f, -nw, yNose, 2.38f, 0.15f, 0f, 0f, 0.92f, 0.38f)
+        v.pushQuad(-rw, yRear, -2.22f, 0f, 1f, rw, yRear, -2.22f, 1f, 1f, mw, yMid, 0.55f, 1f, 0.4f, -mw, yMid, 0.55f, 0f, 0.4f, 0f, 1f, -0.05f)
 
-        // Right side flank
-        v.pushTriangleAutoNormal(nw, yNose, 2.35f, 0f, 0f, nw, yBot, 2.25f, 0f, 1f, mw, yMid, 0.55f, 0.5f, 0f)
-        v.pushTriangleAutoNormal(mw, yMid, 0.55f, 0.5f, 0f, nw, yBot, 2.25f, 0f, 1f, rw, yBot, -2.15f, 1f, 1f)
-        v.pushTriangleAutoNormal(mw, yMid, 0.55f, 0.5f, 0f, rw, yBot, -2.15f, 1f, 1f, rw, yRear, -2.20f, 1f, 0f)
+        // Front nose grille + rear bulkhead
+        v.pushQuad(-nw, yBot, 2.30f, 0f, 1f, nw, yBot, 2.30f, 1f, 1f, nw, yNose, 2.38f, 1f, 0f, -nw, yNose, 2.38f, 0f, 0f, 0f, -0.1f, 1f)
+        v.pushQuad(rw, yBot, -2.18f, 0f, 1f, -rw, yBot, -2.18f, 1f, 1f, -rw, yRear, -2.22f, 1f, 0f, rw, yRear, -2.22f, 0f, 0f, 0f, 0f, -1f)
 
-        // Rear cyber-spoiler wing
-        val sy1 = 0.72f; val sy2 = 0.78f
-        v.pushQuad(-1.18f, sy1, -1.75f, 0f, 0f, 1.18f, sy1, -1.75f, 1f, 0f, 1.18f, sy2, -2.25f, 1f, 1f, -1.18f, sy2, -2.25f, 0f, 1f, 0f, 1f, 0.1f)
-        // Spoiler struts
+        // Sculpted left & right flanks
+        v.pushTriangleAutoNormal(-nw, yBot, 2.30f, 0f, 1f, -nw, yNose, 2.38f, 0f, 0f, -mw, yMid, 0.55f, 0.5f, 0f)
+        v.pushTriangleAutoNormal(-nw, yBot, 2.30f, 0f, 1f, -mw, yMid, 0.55f, 0.5f, 0f, -rw, yBot, -2.18f, 1f, 1f)
+        v.pushTriangleAutoNormal(-rw, yBot, -2.18f, 1f, 1f, -mw, yMid, 0.55f, 0.5f, 0f, -rw, yRear, -2.22f, 1f, 0f)
+
+        v.pushTriangleAutoNormal(nw, yNose, 2.38f, 0f, 0f, nw, yBot, 2.30f, 0f, 1f, mw, yMid, 0.55f, 0.5f, 0f)
+        v.pushTriangleAutoNormal(mw, yMid, 0.55f, 0.5f, 0f, nw, yBot, 2.30f, 0f, 1f, rw, yBot, -2.18f, 1f, 1f)
+        v.pushTriangleAutoNormal(mw, yMid, 0.55f, 0.5f, 0f, rw, yBot, -2.18f, 1f, 1f, rw, yRear, -2.22f, 1f, 0f)
+
+        // Flared side aero skirts (left & right)
+        v.pushQuad(-1.26f, yBot - 0.02f, 1.55f, 0f, 0f, -mw, yBot + 0.14f, 1.55f, 1f, 0f, -rw, yBot + 0.14f, -1.65f, 1f, 1f, -1.30f, yBot - 0.02f, -1.65f, 0f, 1f, -0.85f, 0.5f, 0f)
+        v.pushQuad(mw, yBot + 0.14f, 1.55f, 0f, 0f, 1.26f, yBot - 0.02f, 1.55f, 1f, 0f, 1.30f, yBot - 0.02f, -1.65f, 1f, 1f, rw, yBot + 0.14f, -1.65f, 0f, 1f, 0.85f, 0.5f, 0f)
+
+        // Rear cyber-spoiler wing & twin side endplates
+        val sy1 = 0.74f; val sy2 = 0.82f
+        v.pushQuad(-1.24f, sy1, -1.75f, 0f, 0f, 1.24f, sy1, -1.75f, 1f, 0f, 1.24f, sy2, -2.28f, 1f, 1f, -1.24f, sy2, -2.28f, 0f, 1f, 0f, 1f, 0.1f)
         v.pushQuad(-0.78f, yRear, -1.95f, 0f, 1f, -0.70f, yRear, -1.95f, 1f, 1f, -0.70f, sy1, -2.05f, 1f, 0f, -0.78f, sy1, -2.05f, 0f, 0f, 0f, 0f, 1f)
         v.pushQuad(0.70f, yRear, -1.95f, 0f, 1f, 0.78f, yRear, -1.95f, 1f, 1f, 0.78f, sy1, -2.05f, 1f, 0f, 0.70f, sy1, -2.05f, 0f, 0f, 0f, 0f, 1f)
+        // Wing endplate fins
+        v.pushTriangleAutoNormal(-1.24f, sy1 - 0.14f, -1.72f, 0f, 1f, -1.24f, sy2 + 0.12f, -2.30f, 1f, 0f, -1.24f, sy1 - 0.14f, -2.30f, 1f, 1f)
+        v.pushTriangleAutoNormal(1.24f, sy2 + 0.12f, -2.30f, 1f, 0f, 1.24f, sy1 - 0.14f, -1.72f, 0f, 1f, 1.24f, sy1 - 0.14f, -2.30f, 1f, 1f)
 
         return upload(v.toFloatArray())
     }
@@ -179,22 +179,124 @@ object MeshBuilder {
      */
     fun createHovercarCanopy(): GlMesh {
         val v = mutableListOf<Float>()
-        val bw = 0.80f; val tw = 0.54f
-        val yB = 0.34f; val yT = 0.76f
-        // Roof
+        val bw = 0.82f; val tw = 0.55f
+        val yB = 0.35f; val yT = 0.78f
         v.pushQuad(-tw, yT, 0.15f, 0f, 0f, tw, yT, 0.15f, 1f, 0f, tw, yT - 0.04f, -0.95f, 1f, 1f, -tw, yT - 0.04f, -0.95f, 0f, 1f, 0f, 1f, 0f)
-        // Windshield
-        v.pushQuad(-bw, yB, 0.85f, 0f, 1f, bw, yB, 0.85f, 1f, 1f, tw, yT, 0.15f, 1f, 0f, -tw, yT, 0.15f, 0f, 0f, 0f, 0.7f, 0.7f)
-        // Rear louver glass
-        v.pushQuad(bw, yB + 0.06f, -1.45f, 0f, 1f, -bw, yB + 0.06f, -1.45f, 1f, 1f, -tw, yT - 0.04f, -0.95f, 1f, 0f, tw, yT - 0.04f, -0.95f, 0f, 0f, 0f, 0.7f, -0.7f)
-        // Side glass windows
-        v.pushQuad(-bw, yB, 0.85f, 0f, 1f, -tw, yT, 0.15f, 0f, 0f, -tw, yT - 0.04f, -0.95f, 1f, 0f, -bw, yB + 0.06f, -1.45f, 1f, 1f, -0.92f, 0.38f, 0f)
-        v.pushQuad(tw, yT, 0.15f, 0f, 0f, bw, yB, 0.85f, 0f, 1f, bw, yB + 0.06f, -1.45f, 1f, 1f, tw, yT - 0.04f, -0.95f, 1f, 0f, 0.92f, 0.38f, 0f)
+        v.pushQuad(-bw, yB, 0.88f, 0f, 1f, bw, yB, 0.88f, 1f, 1f, tw, yT, 0.15f, 1f, 0f, -tw, yT, 0.15f, 0f, 0f, 0f, 0.7f, 0.7f)
+        v.pushQuad(bw, yB + 0.06f, -1.48f, 0f, 1f, -bw, yB + 0.06f, -1.48f, 1f, 1f, -tw, yT - 0.04f, -0.95f, 1f, 0f, tw, yT - 0.04f, -0.95f, 0f, 0f, 0f, 0.7f, -0.7f)
+        v.pushQuad(-bw, yB, 0.88f, 0f, 1f, -tw, yT, 0.15f, 0f, 0f, -tw, yT - 0.04f, -0.95f, 1f, 0f, -bw, yB + 0.06f, -1.48f, 1f, 1f, -0.92f, 0.38f, 0f)
+        v.pushQuad(tw, yT, 0.15f, 0f, 0f, bw, yB, 0.88f, 0f, 1f, bw, yB + 0.06f, -1.48f, 1f, 1f, tw, yT - 0.04f, -0.95f, 1f, 0f, 0.92f, 0.38f, 0f)
         return upload(v.toFloatArray())
     }
 
     /**
-     * Octagonal VTOL thruster pod / cylinder or cone.
+     * Heavy long-wheelbase Executive Corporate Sedan chassis (+Z forward).
+     */
+    fun createSedanChassis(): GlMesh {
+        val v = mutableListOf<Float>()
+        val w = 1.18f
+        val yBot = -0.34f; val yMid = 0.42f; val zF = 2.65f; val zR = -2.55f
+        // Main armored slab body
+        v.pushQuad(-w, yBot, zF, 0f, 1f, w, yBot, zF, 1f, 1f, w, yMid, zF - 0.12f, 1f, 0f, -w, yMid, zF - 0.12f, 0f, 0f, 0f, 0f, 1f)
+        v.pushQuad(w, yBot, zR, 0f, 1f, -w, yBot, zR, 1f, 1f, -w, yMid, zR, 1f, 0f, w, yMid, zR, 0f, 0f, 0f, 0f, -1f)
+        v.pushQuad(-w, yMid, zR, 0f, 1f, w, yMid, zR, 1f, 1f, w, yMid, zF - 0.12f, 1f, 0f, -w, yMid, zF - 0.12f, 0f, 0f, 0f, 1f, 0f)
+        v.pushQuad(-w, yBot, zF, 0f, 0f, w, yBot, zF, 1f, 0f, w, yBot, zR, 1f, 1f, -w, yBot, zR, 0f, 1f, 0f, -1f, 0f)
+        v.pushQuad(-w, yBot, zR, 0f, 1f, -w, yBot, zF, 1f, 1f, -w, yMid, zF - 0.12f, 1f, 0f, -w, yMid, zR, 0f, 0f, -1f, 0f, 0f)
+        v.pushQuad(w, yBot, zF, 0f, 1f, w, yBot, zR, 1f, 1f, w, yMid, zR, 1f, 0f, w, yMid, zF - 0.12f, 0f, 0f, 1f, 0f, 0f)
+        // Heavy armored side turbine pods
+        v.pushQuad(-1.38f, -0.22f, 1.4f, 0f, 0f, -w, 0.25f, 1.4f, 1f, 0f, -w, 0.25f, -1.6f, 1f, 1f, -1.38f, -0.22f, -1.6f, 0f, 1f, -0.8f, 0.6f, 0f)
+        v.pushQuad(w, 0.25f, 1.4f, 0f, 0f, 1.38f, -0.22f, 1.4f, 1f, 0f, 1.38f, -0.22f, -1.6f, 1f, 1f, w, 0.25f, -1.6f, 0f, 1f, 0.8f, 0.6f, 0f)
+        return upload(v.toFloatArray())
+    }
+
+    fun createSedanCanopy(): GlMesh {
+        val v = mutableListOf<Float>()
+        val bw = 0.98f; val tw = 0.80f
+        val yB = 0.42f; val yT = 0.98f
+        v.pushQuad(-tw, yT, 0.72f, 0f, 0f, tw, yT, 0.72f, 1f, 0f, tw, yT, -1.55f, 1f, 1f, -tw, yT, -1.55f, 0f, 1f, 0f, 1f, 0f)
+        v.pushQuad(-bw, yB, 1.35f, 0f, 1f, bw, yB, 1.35f, 1f, 1f, tw, yT, 0.72f, 1f, 0f, -tw, yT, 0.72f, 0f, 0f, 0f, 0.7f, 0.7f)
+        v.pushQuad(bw, yB, -2.05f, 0f, 1f, -bw, yB, -2.05f, 1f, 1f, -tw, yT, -1.55f, 1f, 0f, tw, yT, -1.55f, 0f, 0f, 0f, 0.7f, -0.7f)
+        v.pushQuad(-bw, yB, 1.35f, 0f, 1f, -tw, yT, 0.72f, 0f, 0f, -tw, yT, -1.55f, 1f, 0f, -bw, yB, -2.05f, 1f, 1f, -0.94f, 0.34f, 0f)
+        v.pushQuad(tw, yT, 0.72f, 0f, 0f, bw, yB, 1.35f, 0f, 1f, bw, yB, -2.05f, 1f, 1f, tw, yT, -1.55f, 1f, 0f, 0.94f, 0.34f, 0f)
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Angular armored Cyber-Truck / SUV tactical cargo hauler (+Z forward).
+     */
+    fun createCyberTruckChassis(): GlMesh {
+        val v = mutableListOf<Float>()
+        val w = 1.24f
+        val yBot = -0.30f; val yMid = 0.62f; val zF = 2.50f; val zR = -2.45f
+        // Heavy chiseled truck lower hull
+        v.pushQuad(-w, yBot, zF, 0f, 1f, w, yBot, zF, 1f, 1f, w, yMid, zF - 0.18f, 1f, 0f, -w, yMid, zF - 0.18f, 0f, 0f, 0f, 0.2f, 0.98f)
+        v.pushQuad(w, yBot, zR, 0f, 1f, -w, yBot, zR, 1f, 1f, -w, yMid, zR, 1f, 0f, w, yMid, zR, 0f, 0f, 0f, 0f, -1f)
+        v.pushQuad(-w, yMid, zR, 0f, 1f, w, yMid, zR, 1f, 1f, w, yMid, zF - 0.18f, 1f, 0f, -w, yMid, zF - 0.18f, 0f, 0f, 0f, 1f, 0f)
+        v.pushQuad(-w, yBot, zF, 0f, 0f, w, yBot, zF, 1f, 0f, w, yBot, zR, 1f, 1f, -w, yBot, zR, 0f, 1f, 0f, -1f, 0f)
+        v.pushQuad(-w, yBot, zR, 0f, 1f, -w, yBot, zF, 1f, 1f, -w, yMid, zF - 0.18f, 1f, 0f, -w, yMid, zR, 0f, 0f, -1f, 0f, 0f)
+        v.pushQuad(w, yBot, zF, 0f, 1f, w, yBot, zR, 1f, 1f, w, yMid, zR, 1f, 0f, w, yMid, zF - 0.18f, 0f, 0f, 1f, 0f, 0f)
+        // Heavy front ram bullbar bumper
+        v.pushQuad(-1.32f, -0.34f, zF + 0.18f, 0f, 1f, 1.32f, -0.34f, zF + 0.18f, 1f, 1f, 1.24f, 0.18f, zF + 0.10f, 1f, 0f, -1.24f, 0.18f, zF + 0.10f, 0f, 0f, 0f, 0.3f, 0.95f)
+        return upload(v.toFloatArray())
+    }
+
+    fun createCyberTruckCanopy(): GlMesh {
+        val v = mutableListOf<Float>()
+        // Wedge cyber-pickup / armored SUV silhouette rising to sharp apex
+        val w = 1.06f
+        val yB = 0.62f; val yApex = 1.28f
+        v.pushQuad(-w, yB, 1.45f, 0f, 1f, w, yB, 1.45f, 1f, 1f, w * 0.88f, yApex, 0.15f, 1f, 0f, -w * 0.88f, yApex, 0.15f, 0f, 0f, 0f, 0.65f, 0.76f)
+        v.pushQuad(w, yB, -2.30f, 0f, 1f, -w, yB, -2.30f, 1f, 1f, -w * 0.88f, yApex, 0.15f, 1f, 0f, w * 0.88f, yApex, 0.15f, 0f, 0f, 0f, 0.35f, -0.94f)
+        v.pushTriangleAutoNormal(-w, yB, 1.45f, 0f, 1f, -w * 0.88f, yApex, 0.15f, 0.5f, 0f, -w, yB, -2.30f, 1f, 1f)
+        v.pushTriangleAutoNormal(w * 0.88f, yApex, 0.15f, 0.5f, 0f, w, yB, 1.45f, 0f, 1f, w, yB, -2.30f, 1f, 1f)
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Razor-thin delta-wing Stealth Interceptor chassis (+Z forward).
+     */
+    fun createStealthChassis(): GlMesh {
+        val v = mutableListOf<Float>()
+        val yBot = -0.22f; val yTop = 0.28f
+        // Central needle hull + swept delta wings
+        v.pushTriangleAutoNormal(0f, yTop, 2.75f, 0.5f, 0f, -1.65f, 0.04f, -1.85f, 0f, 1f, 1.65f, 0.04f, -1.85f, 1f, 1f)
+        v.pushTriangleAutoNormal(0f, yBot, 2.75f, 0.5f, 0f, 1.65f, 0.04f, -1.85f, 1f, 1f, -1.65f, 0.04f, -1.85f, 0f, 1f)
+        // Wing thickness walls & rear nozzle bar
+        v.pushQuad(-1.65f, 0.04f, -1.85f, 0f, 1f, 1.65f, 0.04f, -1.85f, 1f, 1f, 1.30f, yTop, -2.15f, 1f, 0f, -1.30f, yTop, -2.15f, 0f, 0f, 0f, 0.5f, -0.86f)
+        v.pushQuad(1.30f, yBot, -2.15f, 0f, 1f, -1.30f, yBot, -2.15f, 1f, 1f, -1.65f, 0.04f, -1.85f, 1f, 0f, 1.65f, 0.04f, -1.85f, 0f, 0f, 0f, -0.5f, -0.86f)
+        return upload(v.toFloatArray())
+    }
+
+    fun createStealthCanopy(): GlMesh {
+        val v = mutableListOf<Float>()
+        val bw = 0.52f; val tw = 0.28f
+        val yB = 0.22f; val yT = 0.64f
+        v.pushQuad(-tw, yT, 0.30f, 0f, 0f, tw, yT, 0.30f, 1f, 0f, tw, yT - 0.05f, -0.85f, 1f, 1f, -tw, yT - 0.05f, -0.85f, 0f, 1f, 0f, 1f, 0f)
+        v.pushQuad(-bw, yB, 1.35f, 0f, 1f, bw, yB, 1.35f, 1f, 1f, tw, yT, 0.30f, 1f, 0f, -tw, yT, 0.30f, 0f, 0f, 0f, 0.72f, 0.69f)
+        v.pushQuad(bw, yB, -1.35f, 0f, 1f, -bw, yB, -1.35f, 1f, 1f, -tw, yT - 0.05f, -0.85f, 1f, 0f, tw, yT - 0.05f, -0.85f, 0f, 0f, 0f, 0.72f, -0.69f)
+        v.pushQuad(-bw, yB, 1.35f, 0f, 1f, -tw, yT, 0.30f, 0f, 0f, -tw, yT - 0.05f, -0.85f, 1f, 0f, -bw, yB, -1.35f, 1f, 1f, -0.92f, 0.38f, 0f)
+        v.pushQuad(tw, yT, 0.30f, 0f, 0f, bw, yB, 1.35f, 0f, 1f, bw, yB, -1.35f, 1f, 1f, tw, yT - 0.05f, -0.85f, 1f, 0f, 0.92f, 0.38f, 0f)
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Tapered NCPD Stealth Gunship Drone fuselage (+Z forward).
+     */
+    fun createDroneFuselage(): GlMesh {
+        val v = mutableListOf<Float>()
+        // Diamond stealth hull + swept wing blades
+        v.pushTriangleAutoNormal(0f, 0.28f, 1.15f, 0.5f, 0f, -0.75f, 0.05f, -0.25f, 0f, 0.6f, 0.75f, 0.05f, -0.25f, 1f, 0.6f)
+        v.pushTriangleAutoNormal(-0.75f, 0.05f, -0.25f, 0f, 0.6f, 0f, 0.22f, -1.05f, 0.5f, 1f, 0.75f, 0.05f, -0.25f, 1f, 0.6f)
+        v.pushTriangleAutoNormal(0f, -0.24f, 1.15f, 0.5f, 0f, 0.75f, 0.05f, -0.25f, 1f, 0.6f, -0.75f, 0.05f, -0.25f, 0f, 0.6f)
+        v.pushTriangleAutoNormal(0.75f, 0.05f, -0.25f, 1f, 0.6f, 0f, -0.22f, -1.05f, 0.5f, 1f, -0.75f, 0.05f, -0.25f, 0f, 0.6f)
+        // Left & right swept winglets
+        v.pushQuad(-0.65f, 0.08f, 0.1f, 0f, 0f, -1.45f, -0.05f, -0.55f, 1f, 1f, -1.45f, 0.08f, -0.55f, 1f, 0f, -0.65f, 0.14f, 0.1f, 0f, 0f, 0f, 1f, 0f)
+        v.pushQuad(1.45f, -0.05f, -0.55f, 1f, 1f, 0.65f, 0.08f, 0.1f, 0f, 0f, 0.65f, 0.14f, 0.1f, 0f, 0f, 1.45f, 0.08f, -0.55f, 1f, 0f, 0f, 1f, 0f)
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Tapered octagonal cylinder / cone / beveled limb.
      */
     fun createCylinder(radiusTop: Float, radiusBottom: Float, height: Float, segments: Int = 10): GlMesh {
         val v = mutableListOf<Float>()
@@ -217,7 +319,6 @@ object MeshBuilder {
                 c1 * radiusTop, halfH, s1 * radiusTop, u1, 0f,
                 c0 * radiusTop, halfH, s0 * radiusTop, u0, 0f
             )
-            // Top cap
             if (radiusTop > 0.001f) {
                 v.pushTriangleAutoNormal(
                     0f, halfH, 0f, 0.5f, 0.5f,
@@ -225,7 +326,6 @@ object MeshBuilder {
                     c1 * radiusTop, halfH, s1 * radiusTop, u1, 0f
                 )
             }
-            // Bottom cap
             if (radiusBottom > 0.001f) {
                 v.pushTriangleAutoNormal(
                     0f, -halfH, 0f, 0.5f, 0.5f,
@@ -242,8 +342,8 @@ object MeshBuilder {
      */
     fun createSkyDome(radius: Float = 380f): GlMesh {
         val v = mutableListOf<Float>()
-        val stacks = 12
-        val slices = 20
+        val stacks = 14
+        val slices = 24
         for (i in 0 until stacks) {
             val phi0 = (i.toFloat() / stacks) * (PI.toFloat() * 0.6f) - 0.1f
             val phi1 = ((i + 1).toFloat() / stacks) * (PI.toFloat() * 0.6f) - 0.1f
@@ -270,6 +370,46 @@ object MeshBuilder {
                 v.pushVertex(x11, y11, z11, 0f, 1f, 0f, u1, v1)
             }
         }
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Chamfered octagon-like futuristic megatower (-0.5..0.5) with angled bevel corners.
+     */
+    fun createChamferedTower(): GlMesh {
+        val v = mutableListOf<Float>()
+        val h = 0.5f
+        val c = 0.36f
+        val pts = listOf(
+            -c to h, c to h,
+            h to c, h to -c,
+            c to -h, -c to -h,
+            -h to -c, -h to c
+        )
+        for (i in pts.indices) {
+            val (x0, z0) = pts[i]
+            val (x1, z1) = pts[(i + 1) % pts.size]
+            val u0 = if (i % 2 == 0) 0f else 0.7f
+            val u1 = if (i % 2 == 0) 0.7f else 1f
+            v.pushTriangleAutoNormal(x0, -h, z0, u0, 1f, x1, -h, z1, u1, 1f, x1, h, z1, u1, 0f)
+            v.pushTriangleAutoNormal(x0, -h, z0, u0, 1f, x1, h, z1, u1, 0f, x0, h, z0, u0, 0f)
+            v.pushTriangleAutoNormal(0f, h, 0f, 0.5f, 0.5f, x0, h, z0, u0, 0f, x1, h, z1, u1, 0f)
+        }
+        return upload(v.toFloatArray())
+    }
+
+    /**
+     * Sloped diagonal cyber-pyramid / fin crown for skyscrapers.
+     */
+    fun createSlopedCrown(): GlMesh {
+        val v = mutableListOf<Float>()
+        val h = 0.5f
+        v.pushTriangleAutoNormal(-h, -h, h, 0f, 1f, h, -h, h, 1f, 1f, h, h, -h, 1f, 0f)
+        v.pushTriangleAutoNormal(-h, -h, h, 0f, 1f, h, h, -h, 1f, 0f, -h, h, -h, 0f, 0f)
+        v.pushTriangleAutoNormal(h, -h, -h, 0f, 1f, -h, -h, -h, 1f, 1f, -h, h, -h, 1f, 0f)
+        v.pushTriangleAutoNormal(h, -h, -h, 0f, 1f, -h, h, -h, 1f, 0f, h, h, -h, 0f, 0f)
+        v.pushTriangleAutoNormal(-h, -h, -h, 0f, 1f, -h, -h, h, 1f, 1f, -h, h, -h, 0f, 0f)
+        v.pushTriangleAutoNormal(h, -h, h, 0f, 1f, h, -h, -h, 1f, 1f, h, h, -h, 1f, 0f)
         return upload(v.toFloatArray())
     }
 }

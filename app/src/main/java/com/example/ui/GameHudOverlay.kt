@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,26 +24,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,29 +58,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.CampaignSaveEntity
 import com.example.game.CityWorldData
 import com.example.game.HudSnapshot
+import com.example.game.NpcDisposition
+import com.example.game.PhoneBrandCatalog
+import com.example.game.PhoneEcosystem
 import com.example.game.PlayerInputState
 import com.example.story.StoryCampaign
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.CyberAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonMagenta
-import com.example.ui.theme.NetEmerald
-import com.example.ui.theme.NightPanel
+import com.example.ui.theme.GtaArmorBlue
+import com.example.ui.theme.GtaCardSurface
+import com.example.ui.theme.GtaCrimson
+import com.example.ui.theme.GtaDivider
+import com.example.ui.theme.GtaEmeraldCash
+import com.example.ui.theme.GtaGold
+import com.example.ui.theme.GtaHealthGreen
+import com.example.ui.theme.GtaObsidian
+import com.example.ui.theme.GtaPanelDark
+import com.example.ui.theme.GtaStaminaAmber
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.OswaldFamily
 import com.example.ui.theme.TextIce
 import com.example.ui.theme.TextMuted
-import com.example.ui.theme.VoidObsidian
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
@@ -85,387 +106,542 @@ fun GameHudOverlay(
     hud: HudSnapshot,
     save: CampaignSaveEntity,
     input: PlayerInputState,
+    selectedPhoneId: String = "PEAR_PHONE_16",
+    unreadMessagesCount: Int = 0,
+    isPhoneOpen: Boolean = false,
+    isVoiceSpeaking: Boolean = false,
+    activeSubtitleSpeaker: String = "",
+    activeSubtitleText: String = "",
+    onOpenPhone: () -> Unit = {},
+    onOpenPause: () -> Unit,
     onOpenCyberDeck: () -> Unit,
+    onOpenMissionLog: () -> Unit = {},
     onTriggerActiveMission: (String) -> Unit,
     onAutopilotToMission: () -> Unit
 ) {
+    BackHandler {
+        if (isPhoneOpen) onOpenPhone() else onOpenPause()
+    }
+
     val activeMission = StoryCampaign.missions[save.currentMissionId]
     val missionPending = activeMission != null &&
         !save.completedMissionsCsv.split(",").contains(activeMission.id)
+    val phoneBrand = PhoneBrandCatalog.byId(selectedPhoneId)
+    val isPear = phoneBrand.ecosystem == PhoneEcosystem.PEAR_OS
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        // TOP HUD BAR
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            // Left: Vitals, District, Credits & Wanted Stars
-            Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f, fill = false)
-            ) {
-                Surface(
-                    color = NightPanel.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.45f)),
-                    shape = CutCornerShape(8.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = hud.currentDistrict.displayName.uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color(hud.currentDistrict.accentHex)
-                            )
-                            Text(
-                                text = "₡${save.credits}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CyberAmber,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // HP bar
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "HP",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
-                                modifier = Modifier.width(24.dp)
-                            )
-                            LinearProgressIndicator(
-                                progress = { (hud.health.toFloat() / hud.maxHealth.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .width(116.dp)
-                                    .height(7.dp),
-                                color = if (hud.health > 35) NetEmerald else CrimsonAlert,
-                                trackColor = VoidObsidian
-                            )
-                        }
-
-                        // Boost bar when in vehicle
-                        if (hud.inVehicle) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "JET",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NeonCyan,
-                                    modifier = Modifier.width(24.dp)
-                                )
-                                LinearProgressIndicator(
-                                    progress = { hud.boostEnergy.coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .width(116.dp)
-                                        .height(6.dp),
-                                    color = NeonCyan,
-                                    trackColor = VoidObsidian
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Wanted Stars
-                if (hud.wantedStars > 0) {
-                    Surface(
-                        color = CrimsonAlert.copy(alpha = 0.25f),
-                        border = BorderStroke(1.dp, CrimsonAlert),
-                        shape = CutCornerShape(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "NCPD",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CrimsonAlert
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            repeat(5) { idx ->
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = if (idx < hud.wantedStars) CyberAmber else TextMuted.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Right: Radar Minimap + Cyber-Deck Button
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                RadarMinimap(
-                    hud = hud,
-                    beaconX = if (missionPending) activeMission?.beaconX else null,
-                    beaconZ = if (missionPending) activeMission?.beaconZ else null
-                )
-
-                Surface(
-                    onClick = onOpenCyberDeck,
-                    color = NightPanel.copy(alpha = 0.88f),
-                    border = BorderStroke(1.dp, NeonMagenta.copy(alpha = 0.7f)),
-                    shape = CutCornerShape(8.dp),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .testTag("cyberdeck_button")
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Open Cyber-Deck Menu",
-                            tint = NeonMagenta,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "DECK",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextIce
-                        )
-                    }
-                }
-            }
+        // Subtle GTA-style center dot reticle (crisp minimal crosshair)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(Color.White.copy(alpha = 0.25f), radius = 4.dp.toPx(), center = c, style = Stroke(1.2f))
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = 1.6.dp.toPx(), center = c)
         }
 
-        // MISSION OBJECTIVE & BANNER STACK
+        // TOP-LEFT: Mission Objective Notification & Banner Alerts
         Column(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 92.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .align(Alignment.TopStart)
+                .widthIn(max = 285.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (missionPending && activeMission != null) {
                 Surface(
-                    color = NightPanel.copy(alpha = 0.84f),
-                    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
-                    shape = CutCornerShape(8.dp)
+                    color = GtaPanelDark,
+                    border = BorderStroke(1.dp, GtaDivider),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = "${activeMission.title.uppercase()} • ${hud.distanceToObjective.coerceAtLeast(0)}m",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NeonCyan
-                            )
-                            Text(
-                                text = activeMission.hudObjective,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextIce,
-                                maxLines = 1
-                            )
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(36.dp)
+                                .background(GtaGold)
+                        )
+                        Surface(
+                            onClick = onOpenMissionLog,
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("hud_objective_banner")
+                        ) {
+                            Column(verticalArrangement = Arrangement.Center) {
+                                Text(
+                                    text = activeMission.title.uppercase(),
+                                    fontFamily = OswaldFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = GtaGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = activeMission.hudObjective,
+                                    fontFamily = InterFamily,
+                                    fontSize = 11.sp,
+                                    color = TextIce,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                         if (hud.nearObjectiveBeacon) {
                             Button(
                                 onClick = { onTriggerActiveMission(activeMission.id) },
-                                shape = CutCornerShape(6.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonMagenta, contentColor = TextIce),
+                                shape = RoundedCornerShape(4.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = GtaGold, contentColor = GtaObsidian),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("enter_mission_button")
                             ) {
-                                Text("ENGAGE", style = MaterialTheme.typography.labelSmall)
+                                Text("START", fontFamily = OswaldFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         } else {
-                            Button(
+                            Surface(
                                 onClick = onAutopilotToMission,
-                                shape = CutCornerShape(6.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan.copy(alpha = 0.22f), contentColor = NeonCyan),
-                                border = BorderStroke(1.dp, NeonCyan),
+                                color = GtaCardSurface,
+                                border = BorderStroke(1.dp, GtaGold.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(4.dp),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("autopilot_button")
                             ) {
-                                Icon(Icons.Default.Explore, contentDescription = "Autopilot to mission", modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("GO", style = MaterialTheme.typography.labelSmall)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Explore, contentDescription = "Waypoint", tint = GtaGold, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = if (hud.distanceToObjective > 0) "${hud.distanceToObjective}m" else "GO",
+                                        fontFamily = OswaldFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = GtaGold
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            AnimatedVisibility(
-                visible = hud.recentPickupBanner != null,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
+            AnimatedVisibility(visible = hud.recentPickupBanner != null, enter = fadeIn(), exit = fadeOut()) {
                 Surface(
-                    color = VoidObsidian.copy(alpha = 0.88f),
-                    border = BorderStroke(1.dp, NetEmerald),
-                    shape = CutCornerShape(6.dp)
+                    color = GtaPanelDark,
+                    border = BorderStroke(1.dp, GtaGold.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(5.dp)
                 ) {
                     Text(
                         text = hud.recentPickupBanner.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NetEmerald,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        fontFamily = OswaldFamily,
+                        fontSize = 12.sp,
+                        color = GtaGold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
         }
 
-        // BOTTOM CONTROLS: LEFT JOYSTICK + RIGHT ACTION CLUSTER
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+        // TOP-RIGHT: Rockstar GTA V Telemetry Stack (Wanted Stars, $ Cash, Digital Clock, Weapon + Ammo, System Buttons)
+        Column(
+            modifier = Modifier.align(Alignment.TopEnd),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Left: Virtual Analog Thumbstick + Speed/Alt telemetry
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (hud.inVehicle) {
-                    Surface(
-                        color = NightPanel.copy(alpha = 0.80f),
-                        border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.4f)),
-                        shape = CutCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "${hud.speedKmh} KM/H  •  ALT ${hud.altitudeMeters}M",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NeonCyan,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            if (hud.wantedStars > 0) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(5) { idx ->
+                        val active = idx < hud.wantedStars
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Wanted Star",
+                            tint = if (active) Color.White else Color.White.copy(alpha = 0.22f),
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
-                VirtualJoystick(
-                    accent = if (hud.inVehicle) NeonCyan else NeonMagenta,
+            }
+
+            // Cash + Clock Pill
+            Surface(
+                color = GtaPanelDark,
+                border = BorderStroke(1.dp, GtaDivider),
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = hud.gameTimeFormatted,
+                            fontFamily = InterFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            color = TextMuted
+                        )
+                        Text(
+                            text = "${hud.currentFps} FPS",
+                            fontFamily = InterFamily,
+                            fontSize = 10.sp,
+                            color = TextMuted
+                        )
+                    }
+                    Text(
+                        text = "$${save.credits}",
+                        fontFamily = OswaldFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        letterSpacing = 0.8.sp,
+                        color = GtaEmeraldCash
+                    )
+                    // Weapon + Ammo Row
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (hud.inVehicle) Icons.Default.FlightTakeoff else Icons.Default.GpsFixed,
+                            contentDescription = "Equipped Weapon",
+                            tint = GtaGold,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = hud.weaponName,
+                            fontFamily = InterFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 10.sp,
+                            color = TextIce
+                        )
+                        Text(
+                            text = hud.ammoDisplay,
+                            fontFamily = OswaldFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = GtaGold
+                        )
+                    }
+                }
+            }
+
+            // Compact 48.dp System Utility Buttons Row (Phone, Logs, Deck, Pause)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HudUtilityButton(
+                    icon = if (isPear) Icons.Default.PhoneIphone else Icons.Default.PhoneAndroid,
+                    label = "PHONE",
+                    accent = Color(phoneBrand.accentHex),
+                    badge = if (unreadMessagesCount > 0) "$unreadMessagesCount" else null,
+                    contentDescription = "Open Smartphone",
+                    testTag = "phone_button",
+                    onClick = onOpenPhone
+                )
+                HudUtilityButton(
+                    icon = Icons.AutoMirrored.Filled.ListAlt,
+                    label = "LOG",
+                    accent = GtaHealthGreen,
+                    contentDescription = "Open Mission Log",
+                    testTag = "mission_log_button",
+                    onClick = onOpenMissionLog
+                )
+                HudUtilityButton(
+                    icon = Icons.Default.Menu,
+                    label = "DECK",
+                    accent = GtaGold,
+                    contentDescription = "Open Cyber-Deck",
+                    testTag = "cyberdeck_button",
+                    onClick = onOpenCyberDeck
+                )
+                HudUtilityButton(
+                    icon = Icons.Default.Pause,
+                    label = "MENU",
+                    accent = TextIce,
+                    contentDescription = "Pause Menu",
+                    testTag = "pause_button",
+                    onClick = onOpenPause
+                )
+            }
+        }
+
+        // BOTTOM-LEFT: Rockstar Minimap + Integrated Health/Armor/Stamina Bars + Analog Thumbstick
+        Row(
+            modifier = Modifier.align(Alignment.BottomStart),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Rectangular GTA Minimap + Health / Armor / Boost Strips
+            Column(
+                modifier = Modifier.width(150.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    color = GtaObsidian.copy(alpha = 0.88f),
+                    border = BorderStroke(1.5.dp, Color(0xFF3E4552)),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(84.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        RectangularRadarMinimap(
+                            hud = hud,
+                            beaconX = if (missionPending) activeMission?.beaconX else null,
+                            beaconZ = if (missionPending) activeMission?.beaconZ else null,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Text(
+                            text = hud.currentDistrict.displayName.uppercase(),
+                            fontFamily = OswaldFamily,
+                            fontSize = 9.sp,
+                            color = TextIce.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .background(GtaObsidian.copy(alpha = 0.65f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+
+                // Health + Armor + Jet/Stamina 3-Bar Strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    SegmentedFlatBar(
+                        progress = hud.health.toFloat() / hud.maxHealth.coerceAtLeast(1),
+                        fillColor = if (hud.health > 30) GtaHealthGreen else GtaCrimson,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    SegmentedFlatBar(
+                        progress = hud.armor.toFloat() / hud.maxArmor.coerceAtLeast(1),
+                        fillColor = GtaArmorBlue,
+                        modifier = Modifier.weight(0.7f).fillMaxHeight()
+                    )
+                    SegmentedFlatBar(
+                        progress = hud.boostEnergy,
+                        fillColor = GtaStaminaAmber,
+                        modifier = Modifier.weight(0.65f).fillMaxHeight()
+                    )
+                }
+            }
+
+            // Analog Steering Stick
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    color = GtaPanelDark,
+                    border = BorderStroke(1.dp, GtaDivider),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = if (hud.inVehicle) "${hud.speedKmh} KM/H • ${hud.altitudeMeters}M" else "ON FOOT • ${hud.speedKmh} KM/H",
+                        fontFamily = InterFamily,
+                        fontSize = 9.sp,
+                        color = TextMuted,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                StealthAnalogJoystick(
                     onVectorChanged = { x, y ->
                         input.moveX = x
                         input.moveY = y
                     }
                 )
             }
+        }
 
-            // Right: Context-Aware Action Cluster (Flying Car vs On-Foot)
-            if (hud.inVehicle) {
+        // BOTTOM-CENTER: Synchronized Rockstar Dialogue Subtitles
+        AnimatedVisibility(
+            visible = isVoiceSpeaking && activeSubtitleText.isNotBlank() && !isPhoneOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+                .widthIn(max = 360.dp)
+        ) {
+            Surface(
+                color = GtaObsidian.copy(alpha = 0.84f),
+                border = BorderStroke(1.dp, GtaDivider),
+                shape = RoundedCornerShape(6.dp)
+            ) {
                 Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Climb / Dive + Exit row
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HoldableActionButton(
-                            label = "CLIMB",
-                            icon = Icons.Default.ArrowUpward,
-                            accent = NeonCyan,
-                            testTag = "climb_button",
-                            onPressedChange = { pressed ->
-                                input.climbInput = if (pressed) 1f else 0f
-                            }
-                        )
-                        HoldableActionButton(
-                            label = "DIVE",
-                            icon = Icons.Default.ArrowDownward,
-                            accent = CyberAmber,
-                            testTag = "dive_button",
-                            onPressedChange = { pressed ->
-                                input.climbInput = if (pressed) -1f else 0f
-                            }
-                        )
-                        ActionPadButton(
-                            label = "EXIT",
-                            icon = Icons.Default.ExitToApp,
-                            accent = TextIce,
-                            testTag = "exit_car_button",
-                            onClick = { input.interactVehicleRequested = true }
+                    if (activeSubtitleSpeaker.isNotBlank() && activeSubtitleSpeaker != "SCENE") {
+                        Text(
+                            text = activeSubtitleSpeaker.uppercase(),
+                            fontFamily = OswaldFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = GtaGold
                         )
                     }
-
-                    // Boost + Blasters + EMP row
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionPadButton(
-                            label = "EMP",
-                            icon = Icons.Default.Bolt,
-                            accent = NetEmerald,
-                            testTag = "emp_button",
-                            onClick = { input.empRequested = true }
-                        )
-                        ActionPadButton(
-                            label = "BLAST",
-                            icon = Icons.Default.GpsFixed,
-                            accent = NeonMagenta,
-                            testTag = "fire_button",
-                            onClick = { input.fireRequested = true }
-                        )
-                        HoldableActionButton(
-                            label = "TURBO",
-                            icon = Icons.Default.RocketLaunch,
-                            accent = NeonCyan,
-                            testTag = "turbo_button",
-                            onPressedChange = { pressed ->
-                                input.boosting = pressed
-                            }
-                        )
-                    }
+                    Text(
+                        text = activeSubtitleText,
+                        fontFamily = InterFamily,
+                        fontSize = 12.sp,
+                        color = TextIce,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionPadButton(
-                            label = "SUMMON",
-                            icon = Icons.Default.FlightTakeoff,
-                            accent = CyberAmber,
-                            testTag = "summon_car_button",
-                            onClick = { input.summonCarRequested = true }
-                        )
-                        ActionPadButton(
-                            label = if (hud.canEnterNearbyCar) "BOARD" else "CAR",
-                            icon = Icons.Default.DirectionsCar,
-                            accent = if (hud.canEnterNearbyCar) NetEmerald else TextMuted,
-                            testTag = "board_car_button",
-                            onClick = { input.interactVehicleRequested = true }
-                        )
+            }
+        }
+
+        // BOTTOM-RIGHT: Context-Aware Rockstar Tactile Action Cluster (Hidden smoothly when Phone is open)
+        if (!isPhoneOpen) {
+            Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                if (hud.inVehicle) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            HoldableHudPad(
+                                label = "CLIMB",
+                                icon = Icons.Default.ArrowUpward,
+                                accent = TextIce,
+                                testTag = "climb_button",
+                                onPressedChange = { pressed -> input.climbInput = if (pressed) 1f else 0f }
+                            )
+                            HoldableHudPad(
+                                label = "DIVE",
+                                icon = Icons.Default.ArrowDownward,
+                                accent = GtaGold,
+                                testTag = "dive_button",
+                                onPressedChange = { pressed -> input.climbInput = if (pressed) -1f else 0f }
+                            )
+                            TapHudPad(
+                                label = "EXIT",
+                                icon = Icons.AutoMirrored.Filled.ExitToApp,
+                                accent = TextMuted,
+                                testTag = "exit_car_button",
+                                onClick = { input.interactVehicleRequested = true }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            TapHudPad(
+                                label = "EMP",
+                                icon = Icons.Default.Bolt,
+                                accent = GtaHealthGreen,
+                                testTag = "emp_button",
+                                onClick = { input.empRequested = true }
+                            )
+                            TapHudPad(
+                                label = "BLAST",
+                                icon = Icons.Default.GpsFixed,
+                                accent = GtaCrimson,
+                                testTag = "fire_button",
+                                onClick = { input.fireRequested = true }
+                            )
+                            HoldableHudPad(
+                                label = "TURBO",
+                                icon = Icons.Default.RocketLaunch,
+                                accent = GtaArmorBlue,
+                                testTag = "turbo_button",
+                                onPressedChange = { pressed -> input.boosting = pressed }
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionPadButton(
-                            label = "JUMP",
-                            icon = Icons.Default.ArrowUpward,
-                            accent = NeonCyan,
-                            testTag = "jump_button",
-                            onClick = { input.jumpRequested = true }
-                        )
-                        ActionPadButton(
-                            label = "FIRE",
-                            icon = Icons.Default.GpsFixed,
-                            accent = NeonMagenta,
-                            testTag = "fire_button",
-                            onClick = { input.fireRequested = true }
-                        )
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        if (hud.nearbyNpcLabel != null) {
+                            val disp = hud.nearbyNpcDisposition ?: NpcDisposition.NEUTRAL
+                            val dispColor = when (disp) {
+                                NpcDisposition.FRIENDLY -> GtaHealthGreen
+                                NpcDisposition.HOSTILE -> GtaCrimson
+                                NpcDisposition.NEUTRAL -> GtaGold
+                            }
+                            Surface(
+                                color = GtaPanelDark,
+                                border = BorderStroke(1.dp, dispColor.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "${hud.nearbyNpcLabel} • ${disp.name}",
+                                    fontFamily = InterFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.sp,
+                                    color = dispColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                TapHudPad(
+                                    label = "GREET",
+                                    icon = Icons.Default.Forum,
+                                    accent = GtaHealthGreen,
+                                    testTag = "greet_npc_button",
+                                    onClick = { input.greetNpcRequested = true }
+                                )
+                                TapHudPad(
+                                    label = "TAUNT",
+                                    icon = Icons.Default.Warning,
+                                    accent = GtaCrimson,
+                                    testTag = "antagonize_npc_button",
+                                    onClick = { input.antagonizeNpcRequested = true }
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            TapHudPad(
+                                label = "SUMMON",
+                                icon = Icons.Default.FlightTakeoff,
+                                accent = GtaGold,
+                                testTag = "summon_car_button",
+                                onClick = { input.summonCarRequested = true }
+                            )
+                            TapHudPad(
+                                label = if (hud.canEnterNearbyCar) "BOARD" else "CAR",
+                                icon = Icons.Default.DirectionsCar,
+                                accent = if (hud.canEnterNearbyCar) GtaHealthGreen else TextMuted,
+                                testTag = "board_car_button",
+                                onClick = { input.interactVehicleRequested = true }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            TapHudPad(
+                                label = "JUMP",
+                                icon = Icons.Default.ArrowUpward,
+                                accent = TextIce,
+                                testTag = "jump_button",
+                                onClick = { input.jumpRequested = true }
+                            )
+                            TapHudPad(
+                                label = "FIRE",
+                                icon = Icons.Default.GpsFixed,
+                                accent = GtaCrimson,
+                                testTag = "fire_button",
+                                onClick = { input.fireRequested = true }
+                            )
+                        }
                     }
                 }
             }
@@ -474,86 +650,87 @@ fun GameHudOverlay(
 }
 
 @Composable
-private fun VirtualJoystick(
-    accent: Color,
-    onVectorChanged: (Float, Float) -> Unit
+private fun SegmentedFlatBar(
+    progress: Float,
+    fillColor: Color,
+    modifier: Modifier = Modifier
 ) {
-    var knobOffset by remember { mutableStateOf(Offset.Zero) }
-    val sizeDp = 122.dp
-
+    val clamped = progress.coerceIn(0f, 1f)
     Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(2.dp))
+            .background(GtaObsidian.copy(alpha = 0.85f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(clamped)
+                .background(fillColor)
+        )
+    }
+}
+
+@Composable
+private fun HudUtilityButton(
+    icon: ImageVector,
+    label: String,
+    accent: Color,
+    badge: String? = null,
+    contentDescription: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = GtaPanelDark,
+        border = BorderStroke(1.dp, GtaDivider),
+        shape = RoundedCornerShape(6.dp),
         modifier = Modifier
-            .size(sizeDp)
-            .testTag("virtual_joystick")
-            .pointerInput(Unit) {
-                val maxRadius = size.width * 0.36f
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val center = Offset(size.width / 2f, size.height / 2f)
-
-                    fun update(pos: Offset) {
-                        val dx = pos.x - center.x
-                        val dy = pos.y - center.y
-                        val dist = sqrt(dx * dx + dy * dy)
-                        val clamped = min(dist, maxRadius)
-                        val angle = atan2(dy, dx)
-                        val kx = cos(angle) * clamped
-                        val ky = sin(angle) * clamped
-                        knobOffset = Offset(kx, ky)
-                        onVectorChanged(
-                            (kx / maxRadius).coerceIn(-1f, 1f),
-                            (-ky / maxRadius).coerceIn(-1f, 1f)
-                        )
+            .size(48.dp)
+            .testTag(testTag)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = contentDescription, tint = accent, modifier = Modifier.size(18.dp))
+                Text(label, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 8.sp, color = TextIce)
+            }
+            if (badge != null) {
+                Surface(
+                    color = GtaCrimson,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .size(13.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(badge, fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = Color.White)
                     }
-
-                    update(down.position)
-                    drag(down.id) { change ->
-                        change.consume()
-                        update(change.position)
-                    }
-                    knobOffset = Offset.Zero
-                    onVectorChanged(0f, 0f)
                 }
             }
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.minDimension * 0.44f
-            drawCircle(
-                color = NightPanel.copy(alpha = 0.65f),
-                radius = r,
-                center = c
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.55f),
-                radius = r,
-                center = c,
-                style = Stroke(width = 3f)
-            )
-            drawCircle(
-                color = accent.copy(alpha = 0.85f),
-                radius = r * 0.38f,
-                center = c + knobOffset
-            )
         }
     }
 }
 
 @Composable
-private fun ActionPadButton(
+private fun TapHudPad(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     accent: Color,
     testTag: String,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        color = NightPanel.copy(alpha = 0.85f),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.8f)),
-        shape = CutCornerShape(10.dp),
+        color = GtaPanelDark,
+        border = BorderStroke(1.dp, GtaDivider),
+        shape = RoundedCornerShape(8.dp),
         modifier = Modifier
-            .size(width = 64.dp, height = 56.dp)
+            .size(width = 62.dp, height = 52.dp)
             .testTag(testTag)
     ) {
         Column(
@@ -561,16 +738,16 @@ private fun ActionPadButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextIce)
+            Icon(imageVector = icon, contentDescription = label, tint = accent, modifier = Modifier.size(18.dp))
+            Text(label, fontFamily = OswaldFamily, fontSize = 10.sp, color = TextIce)
         }
     }
 }
 
 @Composable
-private fun HoldableActionButton(
+private fun HoldableHudPad(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     accent: Color,
     testTag: String,
     onPressedChange: (Boolean) -> Unit
@@ -578,11 +755,11 @@ private fun HoldableActionButton(
     var pressed by remember { mutableStateOf(false) }
 
     Surface(
-        color = if (pressed) accent.copy(alpha = 0.38f) else NightPanel.copy(alpha = 0.85f),
-        border = BorderStroke(1.5.dp, accent),
-        shape = CutCornerShape(10.dp),
+        color = if (pressed) accent.copy(alpha = 0.28f) else GtaPanelDark,
+        border = BorderStroke(1.dp, if (pressed) accent else GtaDivider),
+        shape = RoundedCornerShape(8.dp),
         modifier = Modifier
-            .size(width = 64.dp, height = 56.dp)
+            .size(width = 62.dp, height = 52.dp)
             .testTag(testTag)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -604,52 +781,124 @@ private fun HoldableActionButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextIce)
+            Icon(imageVector = icon, contentDescription = label, tint = accent, modifier = Modifier.size(18.dp))
+            Text(label, fontFamily = OswaldFamily, fontSize = 10.sp, color = TextIce)
         }
     }
 }
 
 @Composable
-private fun RadarMinimap(
+private fun StealthAnalogJoystick(
+    onVectorChanged: (Float, Float) -> Unit
+) {
+    var knobOffset by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier = Modifier
+            .size(112.dp)
+            .testTag("virtual_joystick")
+            .pointerInput(Unit) {
+                val maxRadius = size.width * 0.36f
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    fun update(pos: Offset) {
+                        val dx = pos.x - center.x
+                        val dy = pos.y - center.y
+                        val dist = sqrt(dx * dx + dy * dy)
+                        val clamped = min(dist, maxRadius)
+                        val angle = atan2(dy, dx)
+                        val kx = cos(angle) * clamped
+                        val ky = sin(angle) * clamped
+                        knobOffset = Offset(kx, ky)
+                        onVectorChanged(
+                            (kx / maxRadius).coerceIn(-1f, 1f),
+                            (-ky / maxRadius).coerceIn(-1f, 1f)
+                        )
+                    }
+                    update(down.position)
+                    drag(down.id) { change ->
+                        change.consume()
+                        update(change.position)
+                    }
+                    knobOffset = Offset.Zero
+                    onVectorChanged(0f, 0f)
+                }
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension * 0.45f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xA01C2029), Color(0x880C0E14)),
+                    center = c,
+                    radius = r
+                ),
+                radius = r,
+                center = c
+            )
+            drawCircle(color = Color.White.copy(alpha = 0.25f), radius = r, center = c, style = Stroke(2f))
+            drawCircle(color = GtaGold.copy(alpha = 0.85f), radius = r * 0.28f, center = c + knobOffset)
+        }
+    }
+}
+
+@Composable
+private fun RectangularRadarMinimap(
     hud: HudSnapshot,
     beaconX: Float?,
-    beaconZ: Float?
+    beaconZ: Float?,
+    modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = NightPanel.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.6f)),
-        shape = CircleShape,
-        modifier = Modifier.size(66.dp)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val rad = size.minDimension / 2f
-            val scale = rad / CityWorldData.WORLD_HALF_EXTENT
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val scale = (min(w, h) * 0.46f) / CityWorldData.WORLD_HALF_EXTENT
 
-            // Radar rings
-            drawCircle(color = NeonCyan.copy(alpha = 0.25f), radius = rad, center = c, style = Stroke(1.5f))
-            drawCircle(color = NeonCyan.copy(alpha = 0.15f), radius = rad * 0.5f, center = c, style = Stroke(1f))
+        // Dark asphalt street grid
+        drawRect(Color(0xFF141820), size = size)
+        val avenues = listOf(-120f, -60f, 0f, 60f, 120f)
+        for (a in avenues) {
+            val gx = cx + a * scale
+            val gy = cy + a * scale
+            drawLine(Color(0xFF2B313D), Offset(gx, 0f), Offset(gx, h), 3f)
+            drawLine(Color(0xFF2B313D), Offset(0f, gy), Offset(w, gy), 3f)
+        }
 
-            // Mission beacon dot
-            if (beaconX != null && beaconZ != null) {
-                val bx = c.x + beaconX * scale
-                val by = c.y + beaconZ * scale
-                drawCircle(color = NeonMagenta, radius = 4.5f, center = Offset(bx, by))
+        // City blocks hint
+        for (b in CityWorldData.generateCityBuildings().take(36)) {
+            val bx = cx + b.x * scale
+            val bz = cy + b.z * scale
+            val bw = (b.width * scale).coerceAtLeast(3f)
+            val bd = (b.depth * scale).coerceAtLeast(3f)
+            drawRect(
+                color = Color(0xFF232833),
+                topLeft = Offset(bx - bw / 2f, bz - bd / 2f),
+                size = Size(bw, bd)
+            )
+        }
+
+        // Mission Waypoint
+        if (beaconX != null && beaconZ != null) {
+            val mx = (cx + beaconX * scale).coerceIn(6f, w - 6f)
+            val my = (cy + beaconZ * scale).coerceIn(6f, h - 6f)
+            drawCircle(GtaGold.copy(alpha = 0.35f), radius = 8f, center = Offset(mx, my))
+            drawCircle(GtaGold, radius = 4.5f, center = Offset(mx, my))
+        }
+
+        // Player arrow
+        val px = (cx + hud.playerX * scale).coerceIn(6f, w - 6f)
+        val py = (cy + hud.playerZ * scale).coerceIn(6f, h - 6f)
+        rotate(degrees = -hud.playerYaw, pivot = Offset(px, py)) {
+            val arrow = Path().apply {
+                moveTo(px, py + 6f)
+                lineTo(px - 4.2f, py - 4f)
+                lineTo(px + 4.2f, py - 4f)
+                close()
             }
-
-            // Player dot + heading arrow
-            val px = (c.x + hud.playerX * scale).coerceIn(4f, size.width - 4f)
-            val py = (c.y + hud.playerZ * scale).coerceIn(4f, size.height - 4f)
-            rotate(degrees = -hud.playerYaw, pivot = Offset(px, py)) {
-                val path = Path().apply {
-                    moveTo(px, py + 6f)
-                    lineTo(px - 4f, py - 4f)
-                    lineTo(px + 4f, py - 4f)
-                    close()
-                }
-                drawPath(path, color = NetEmerald)
-            }
+            drawPath(arrow, color = Color.White)
         }
     }
 }

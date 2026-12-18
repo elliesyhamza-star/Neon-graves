@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.opengl.GLES30
 import android.opengl.GLUtils
@@ -16,23 +17,57 @@ class TextureAtlas {
     val towerTextures = IntArray(4)
     var billboardTex: Int = 0
         private set
+    var billboardAltTex: Int = 0
+        private set
+    var billboardBladeTex: Int = 0
+        private set
     var vehicleTex: Int = 0
         private set
     var playerTex: Int = 0
         private set
     var skyTex: Int = 0
         private set
+    var glowTex: Int = 0
+        private set
+    var beamTex: Int = 0
+        private set
+    var storefrontTex: Int = 0
+        private set
+    var npcOutfitTex: Int = 0
+        private set
+    var foliageTex: Int = 0
+        private set
+    var barkTex: Int = 0
+        private set
+
+    private var maxAnisotropy = 1f
 
     fun initAll() {
+        val exts = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
+        if (exts.contains("GL_EXT_texture_filter_anisotropic")) {
+            val valBuf = FloatArray(1)
+            GLES30.glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, valBuf, 0)
+            maxAnisotropy = valBuf[0].coerceIn(1f, 8f)
+        }
+
         roadTex = uploadBitmap(createRoadBitmap())
-        towerTextures[0] = uploadBitmap(createTowerBitmap(0xFF00F0FF.toInt(), 0xFFFF2A85.toInt(), 101))
-        towerTextures[1] = uploadBitmap(createTowerBitmap(0xFFFF2A85.toInt(), 0xFF8A2BE2.toInt(), 202))
-        towerTextures[2] = uploadBitmap(createTowerBitmap(0xFFFFB800.toInt(), 0xFF00E5FF.toInt(), 303))
-        towerTextures[3] = uploadBitmap(createTowerBitmap(0xFF00FF9C.toInt(), 0xFFFF5500.toInt(), 404))
-        billboardTex = uploadBitmap(createBillboardBitmap())
+        // Grounded architectural materials: Steel-Glass, Warm Limestone, Concrete Brutalist, Reddish Brick-Glass
+        towerTextures[0] = uploadBitmap(createTowerBitmap(Color.rgb(42, 54, 68), Color.rgb(22, 28, 36), Color.rgb(185, 220, 245), 101, style = 0))
+        towerTextures[1] = uploadBitmap(createTowerBitmap(Color.rgb(74, 54, 48), Color.rgb(46, 34, 30), Color.rgb(255, 214, 165), 202, style = 1))
+        towerTextures[2] = uploadBitmap(createTowerBitmap(Color.rgb(58, 62, 68), Color.rgb(34, 37, 42), Color.rgb(210, 232, 250), 303, style = 2))
+        towerTextures[3] = uploadBitmap(createTowerBitmap(Color.rgb(66, 60, 52), Color.rgb(40, 36, 32), Color.rgb(255, 198, 130), 404, style = 3))
+        billboardTex = uploadBitmap(createBillboardBitmap("PEARMOBILE", "PEARPHONE 16 PRO // THINK DIFFERENTLY", Color.rgb(235, 240, 248), Color.rgb(45, 155, 220)))
+        billboardAltTex = uploadBitmap(createBillboardBitmap("ROBOCELL", "ROBODROID ULTRA // NO WALLS", Color.rgb(120, 225, 145), Color.rgb(235, 240, 245)))
+        billboardBladeTex = uploadBitmap(createBladeSignBitmap())
         vehicleTex = uploadBitmap(createVehicleHullBitmap())
         playerTex = uploadBitmap(createPlayerArmorBitmap())
         skyTex = uploadBitmap(createSkyDomeBitmap())
+        glowTex = uploadBitmap(createRadialGlowBitmap())
+        beamTex = uploadBitmap(createVolumetricBeamBitmap())
+        storefrontTex = uploadBitmap(createStorefrontBitmap())
+        npcOutfitTex = uploadBitmap(createNpcOutfitBitmap())
+        foliageTex = uploadBitmap(createFoliageBitmap())
+        barkTex = uploadBitmap(createBarkBitmap())
     }
 
     private fun uploadBitmap(bitmap: Bitmap): Int {
@@ -44,6 +79,9 @@ class TextureAtlas {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+        if (maxAnisotropy > 1f) {
+            GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, maxAnisotropy)
+        }
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
         bitmap.recycle()
@@ -51,115 +89,181 @@ class TextureAtlas {
     }
 
     private fun createRoadBitmap(): Bitmap {
-        val size = 512
+        val size = 1024
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        // Wet dark asphalt base
-        canvas.drawColor(Color.rgb(16, 18, 28))
         val rng = Random(42)
-        for (i in 0 until 2400) {
+
+        // Realistic dark weathered asphalt base
+        canvas.drawColor(Color.rgb(29, 31, 35))
+
+        // Asphalt mineral aggregate & micro-cracks
+        for (i in 0 until 9000) {
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            val v = 18 + rng.nextInt(26)
-            p.color = Color.argb(90, v, v + 4, v + 14)
-            canvas.drawCircle(x, y, 1f + rng.nextFloat() * 3.5f, p)
+            val v = 22 + rng.nextInt(26)
+            p.color = Color.argb(120, v, v + 1, v + 2)
+            canvas.drawCircle(x, y, 0.8f + rng.nextFloat() * 2.8f, p)
+        }
+        p.color = Color.argb(80, 14, 15, 17)
+        p.strokeWidth = 1.6f
+        for (i in 0 until 26) {
+            val cx = rng.nextFloat() * size
+            val cy = rng.nextFloat() * size
+            canvas.drawLine(cx, cy, cx + (rng.nextFloat() - 0.5f) * 90f, cy + (rng.nextFloat() - 0.5f) * 90f, p)
         }
 
-        // Sidewalk plaza grid borders (outer 18%)
-        p.color = Color.rgb(24, 29, 44)
-        canvas.drawRect(0f, 0f, 76f, size.toFloat(), p)
-        canvas.drawRect(size - 76f, 0f, size.toFloat(), size.toFloat(), p)
-        canvas.drawRect(0f, 0f, size.toFloat(), 76f, p)
-        canvas.drawRect(0f, size - 76f, size.toFloat(), size.toFloat(), p)
-
-        // Glowing cyan and magenta sidewalk curb strips
-        p.color = Color.rgb(0, 225, 255)
-        p.strokeWidth = 4f
-        canvas.drawLine(78f, 0f, 78f, size.toFloat(), p)
-        canvas.drawLine(size - 78f, 0f, size - 78f, size.toFloat(), p)
-
-        p.color = Color.rgb(255, 42, 133)
-        canvas.drawLine(0f, 78f, size.toFloat(), 78f, p)
-        canvas.drawLine(0f, size - 78f, size.toFloat(), size - 78f, p)
-
-        // Road center dashed lines
-        p.color = Color.rgb(255, 196, 30)
-        p.strokeWidth = 5f
-        for (d in 100 until 420 step 42) {
-            canvas.drawLine(size / 2f, d.toFloat(), size / 2f, (d + 22).toFloat(), p)
-            canvas.drawLine(d.toFloat(), size / 2f, (d + 22).toFloat(), size / 2f, p)
+        // Tire-worn lane polish tracks
+        p.color = Color.argb(55, 15, 16, 19)
+        for (laneOffset in listOf(300f, 385f, 640f, 725f)) {
+            canvas.drawRect(laneOffset - 16f, 0f, laneOffset + 16f, size.toFloat(), p)
+            canvas.drawRect(0f, laneOffset - 16f, size.toFloat(), laneOffset + 16f, p)
         }
 
-        // Cyber grid lines inside city blocks
-        p.color = Color.argb(70, 0, 240, 255)
-        p.strokeWidth = 1.5f
-        for (g in 16..64 step 16) {
-            canvas.drawLine(g.toFloat(), 0f, g.toFloat(), size.toFloat(), p)
-            canvas.drawLine(0f, g.toFloat(), size.toFloat(), g.toFloat(), p)
+        // Realistic poured concrete sidewalks (GTA IV/V weathered concrete slabs)
+        val sw = 152f
+        p.color = Color.rgb(74, 76, 80)
+        canvas.drawRect(0f, 0f, sw, size.toFloat(), p)
+        canvas.drawRect(size - sw, 0f, size.toFloat(), size.toFloat(), p)
+        canvas.drawRect(0f, 0f, size.toFloat(), sw, p)
+        canvas.drawRect(0f, size - sw, size.toFloat(), size.toFloat(), p)
+
+        // Subtle sidewalk concrete tile joints & grime mottling
+        for (i in 0 until 850) {
+            val sx = rng.nextFloat() * size
+            val sy = rng.nextFloat() * size
+            if (sx < sw || sx > size - sw || sy < sw || sy > size - sw) {
+                val shade = 58 + rng.nextInt(30)
+                p.color = Color.argb(42, shade, shade, shade + 2)
+                canvas.drawCircle(sx, sy, 3f + rng.nextFloat() * 9f, p)
+            }
+        }
+        p.color = Color.argb(125, 38, 40, 44)
+        p.strokeWidth = 2.2f
+        for (g in 0..size step 38) {
+            canvas.drawLine(g.toFloat(), 0f, g.toFloat(), sw, p)
+            canvas.drawLine(g.toFloat(), size - sw, g.toFloat(), size.toFloat(), p)
+            canvas.drawLine(0f, g.toFloat(), sw, g.toFloat(), p)
+            canvas.drawLine(size - sw, g.toFloat(), size.toFloat(), g.toFloat(), p)
+        }
+
+        // Realistic concrete curb lip + red no-parking curb sections + storm drain grates
+        p.color = Color.rgb(92, 95, 100)
+        p.strokeWidth = 8f
+        canvas.drawLine(sw, 0f, sw, size.toFloat(), p)
+        canvas.drawLine(size - sw, 0f, size - sw, size.toFloat(), p)
+        canvas.drawLine(0f, sw, size.toFloat(), sw, p)
+        canvas.drawLine(0f, size - sw, size.toFloat(), size - sw, p)
+
+        p.color = Color.rgb(18, 20, 23)
+        canvas.drawRect(sw + 10f, size / 2f - 28f, sw + 38f, size / 2f + 28f, p)
+        canvas.drawRect(size - sw - 38f, size / 2f - 28f, size - sw - 10f, size / 2f + 28f, p)
+
+        // Weathered white zebra crosswalk stripes
+        p.color = Color.argb(195, 198, 200, 196)
+        for (stripe in (sw.toInt() + 24) until (size - sw.toInt() - 24) step 34) {
+            canvas.drawRect(stripe.toFloat(), sw + 12f, stripe + 18f, sw + 46f, p)
+            canvas.drawRect(stripe.toFloat(), size - sw - 46f, stripe + 18f, size - sw - 12f, p)
+            canvas.drawRect(sw + 12f, stripe.toFloat(), sw + 46f, stripe + 18f, p)
+            canvas.drawRect(size - sw - 46f, stripe.toFloat(), size - sw - 12f, stripe + 18f, p)
+        }
+
+        // Grounded muted gold/amber double center lane lines
+        p.color = Color.rgb(188, 146, 52)
+        p.strokeWidth = 4.5f
+        for (d in 210 until 820 step 52) {
+            canvas.drawLine(size / 2f - 5f, d.toFloat(), size / 2f - 5f, d + 28f, p)
+            canvas.drawLine(size / 2f + 5f, d.toFloat(), size / 2f + 5f, d + 28f, p)
+            canvas.drawLine(d.toFloat(), size / 2f - 5f, d + 28f, size / 2f - 5f, p)
+            canvas.drawLine(d.toFloat(), size / 2f + 5f, d + 28f, size / 2f + 5f, p)
         }
 
         return bmp
     }
 
-    private fun createTowerBitmap(primaryNeon: Int, secondaryNeon: Int, seed: Int): Bitmap {
+    private fun createTowerBitmap(
+        wallLight: Int,
+        wallDark: Int,
+        windowWarm: Int,
+        seed: Int,
+        style: Int
+    ): Bitmap {
         val w = 512
-        val h = 512
+        val h = 1024
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val p = Paint()
         val rng = Random(seed)
 
-        // Dark metallic-obsidian building facade
-        p.shader = LinearGradient(
-            0f, 0f, 0f, h.toFloat(),
-            Color.rgb(12, 15, 28),
-            Color.rgb(22, 27, 46),
-            Shader.TileMode.CLAMP
-        )
+        // Realistic architectural facade vertical gradient
+        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), wallDark, wallLight, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = null
 
-        // Structural concrete/steel ribs
-        p.color = Color.rgb(10, 12, 20)
-        for (col in 0 until w step 64) {
-            canvas.drawRect(col.toFloat(), 0f, col + 10f, h.toFloat(), p)
-        }
-        for (row in 0 until h step 32) {
-            canvas.drawRect(0f, row.toFloat(), w.toFloat(), row + 5f, p)
+        // Subtle stone/brick or aluminum panel texture
+        for (i in 0 until 2400) {
+            val shade = if (rng.nextBoolean()) Color.argb(18, 255, 255, 255) else Color.argb(24, 0, 0, 0)
+            p.color = shade
+            canvas.drawRect(rng.nextFloat() * w, rng.nextFloat() * h, rng.nextFloat() * w + 12f, rng.nextFloat() * h + 4f, p)
         }
 
-        // Illuminated cyberpunk windows
-        for (row in 8 until h step 16) {
-            for (col in 14 until w step 22) {
-                if (col % 64 < 10) continue
-                val lit = rng.nextFloat()
-                if (lit < 0.52f) {
-                    val alpha = 150 + rng.nextInt(105)
-                    p.color = when {
-                        lit < 0.14f -> Color.argb(alpha, Color.red(secondaryNeon), Color.green(secondaryNeon), Color.blue(secondaryNeon))
-                        lit < 0.34f -> Color.argb(alpha, Color.red(primaryNeon), Color.green(primaryNeon), Color.blue(primaryNeon))
-                        else -> Color.argb(alpha, 180, 225, 255)
+        // Structural columns & floor slab ledges
+        val colStep = if (style % 2 == 0) 64 else 84
+        p.color = Color.argb(190, 18, 20, 24)
+        for (col in 0 until w step colStep) {
+            canvas.drawRect(col.toFloat(), 0f, col + 12f, h.toFloat(), p)
+        }
+        for (row in 0 until h step 32) {
+            p.color = Color.argb(210, 18, 20, 24)
+            canvas.drawRect(0f, row.toFloat(), w.toFloat(), row + 8f, p)
+            // Mechanical louver service floor every 7 floors
+            if ((row / 32) % 7 == 3) {
+                p.color = Color.rgb(26, 28, 32)
+                canvas.drawRect(0f, row + 8f, w.toFloat(), row + 28f, p)
+            }
+        }
+
+        // Naturalistic interior room & office windows (warm tungsten & cool daylight glass)
+        for (row in 10 until h step 16) {
+            if ((row / 32) % 7 == 3) continue
+            val floorLitBias = if ((row / 32) % 3 == 0) 0.48f else 0.28f
+            for (col in 15 until w - 14 step 20) {
+                if (col % colStep < 12) continue
+                val roll = rng.nextFloat()
+                if (roll < floorLitBias) {
+                    val alpha = 155 + rng.nextInt(80)
+                    p.color = if (roll < floorLitBias * 0.65f) {
+                        Color.argb(alpha, Color.red(windowWarm), Color.green(windowWarm), Color.blue(windowWarm))
+                    } else {
+                        Color.argb(alpha, 195, 222, 245)
                     }
-                    canvas.drawRect(col.toFloat(), row.toFloat(), col + 14f, row + 8f, p)
+                    canvas.drawRect(col.toFloat(), row.toFloat(), col + 14f, row + 10f, p)
+                    // Window venetian blind / ceiling beam shadow
+                    p.color = Color.argb(85, 18, 20, 24)
+                    canvas.drawRect(col.toFloat(), row + 6f, col + 14f, row + 10f, p)
                 } else {
-                    p.color = Color.rgb(16, 22, 38)
-                    canvas.drawRect(col.toFloat(), row.toFloat(), col + 14f, row + 8f, p)
+                    // Reflective dark tinted architectural glass
+                    p.color = Color.rgb(28, 36, 46)
+                    canvas.drawRect(col.toFloat(), row.toFloat(), col + 14f, row + 10f, p)
+                    p.color = Color.argb(45, 130, 160, 185)
+                    canvas.drawRect(col.toFloat(), row.toFloat(), col + 14f, row + 3f, p)
                 }
             }
         }
 
-        // Bright vertical neon light strips along edges
-        p.color = primaryNeon
-        canvas.drawRect(4f, 0f, 9f, h.toFloat(), p)
-        p.color = secondaryNeon
-        canvas.drawRect(w - 9f, 0f, w - 4f, h.toFloat(), p)
+        // Subtle weathering water streaks under sills
+        for (i in 0 until 55) {
+            val sx = rng.nextFloat() * w
+            val sy = rng.nextFloat() * h
+            p.color = Color.argb(32, 8, 10, 12)
+            canvas.drawRect(sx, sy, sx + 3f, sy + 60f + rng.nextFloat() * 120f, p)
+        }
 
         return bmp
     }
 
-    private fun createBillboardBitmap(): Bitmap {
+    private fun createBillboardBitmap(title: String, sub: String, c1: Int, c2: Int): Bitmap {
         val w = 512
         val h = 256
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -168,33 +272,50 @@ class TextureAtlas {
 
         p.shader = LinearGradient(
             0f, 0f, w.toFloat(), h.toFloat(),
-            Color.rgb(14, 8, 36),
-            Color.rgb(44, 12, 58),
+            Color.rgb(18, 22, 30),
+            Color.rgb(34, 42, 54),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = null
 
-        // Neon frame
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 10f
-        p.color = Color.rgb(0, 240, 255)
+        p.strokeWidth = 8f
+        p.color = c2
         canvas.drawRect(10f, 10f, w - 10f, h - 10f, p)
 
         p.style = Paint.Style.FILL
-        p.color = Color.rgb(255, 42, 133)
-        p.textSize = 58f
+        p.color = c1
+        p.textSize = 52f
         p.isFakeBoldText = true
-        canvas.drawText("NEON GRAVES", 42f, 118f, p)
+        canvas.drawText(title, 34f, 118f, p)
 
-        p.color = Color.rgb(0, 240, 255)
-        p.textSize = 28f
-        canvas.drawText("AETHELGARD // SECTOR 09", 52f, 178f, p)
+        p.color = c2
+        p.textSize = 21f
+        canvas.drawText(sub, 36f, 176f, p)
+        return bmp
+    }
 
-        // Hologram scanlines
-        p.color = Color.argb(55, 0, 255, 255)
-        for (y in 0 until h step 8) {
-            canvas.drawLine(0f, y.toFloat(), w.toFloat(), y.toFloat(), p)
+    private fun createBladeSignBitmap(): Bitmap {
+        val w = 128
+        val h = 512
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        canvas.drawColor(Color.rgb(24, 24, 30))
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 6f
+        p.color = Color.rgb(215, 165, 78)
+        canvas.drawRect(6f, 6f, w - 6f, h - 6f, p)
+
+        p.style = Paint.Style.FILL
+        p.textSize = 40f
+        p.isFakeBoldText = true
+        val chars = listOf("H", "O", "T", "E", "L", "0", "9")
+        chars.forEachIndexed { idx, ch ->
+            p.color = if (idx % 2 == 0) Color.rgb(235, 228, 210) else Color.rgb(235, 165, 75)
+            canvas.drawText(ch, 42f, 74f + idx * 62f, p)
         }
         return bmp
     }
@@ -205,18 +326,28 @@ class TextureAtlas {
         val canvas = Canvas(bmp)
         val p = Paint()
 
-        canvas.drawColor(Color.rgb(185, 195, 215))
+        p.shader = LinearGradient(
+            0f, 0f, size.toFloat(), size.toFloat(),
+            Color.rgb(236, 240, 246),
+            Color.rgb(174, 180, 192),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        p.shader = null
 
-        // Carbon-fiber diagonal weave + armor panel seams
-        p.color = Color.rgb(155, 165, 185)
-        for (i in 0 until size step 8) {
-            canvas.drawLine(i.toFloat(), 0f, i.toFloat(), size.toFloat(), p)
-            canvas.drawLine(0f, i.toFloat(), size.toFloat(), i.toFloat(), p)
+        // Subtle metallic flake & crisp body panel shutlines
+        val rng = Random(88)
+        for (i in 0 until 1200) {
+            val v = 195 + rng.nextInt(55)
+            p.color = Color.argb(26, v, v, v)
+            canvas.drawPoint(rng.nextFloat() * size, rng.nextFloat() * size, p)
         }
-        p.color = Color.rgb(95, 105, 125)
-        p.strokeWidth = 4f
+        p.color = Color.argb(120, 62, 68, 78)
+        p.strokeWidth = 3f
+        p.style = Paint.Style.STROKE
         canvas.drawRect(8f, 8f, size - 8f, size - 8f, p)
         canvas.drawLine(0f, size / 2f, size.toFloat(), size / 2f, p)
+        canvas.drawLine(size / 2f, 0f, size / 2f, size.toFloat(), p)
         return bmp
     }
 
@@ -225,21 +356,58 @@ class TextureAtlas {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val p = Paint()
-        canvas.drawColor(Color.rgb(26, 30, 48))
-
-        // Tactical plates + glowing seam
-        p.color = Color.rgb(44, 52, 80)
-        canvas.drawRect(20f, 20f, size - 20f, size - 20f, p)
-        p.color = Color.rgb(0, 240, 255)
-        p.strokeWidth = 6f
-        canvas.drawLine(0f, size / 2f, size.toFloat(), size / 2f, p)
-        p.color = Color.rgb(255, 42, 133)
+        // Realistic dark leather / denim jacket weave
+        canvas.drawColor(Color.rgb(46, 50, 58))
+        val rng = Random(123)
+        for (i in 0 until 900) {
+            val v = 35 + rng.nextInt(32)
+            p.color = Color.argb(45, v, v + 2, v + 5)
+            canvas.drawRect(rng.nextFloat() * size, rng.nextFloat() * size, rng.nextFloat() * size + 6f, rng.nextFloat() * size + 3f, p)
+        }
+        p.color = Color.rgb(30, 34, 40)
+        p.strokeWidth = 5f
         canvas.drawLine(size / 2f, 0f, size / 2f, size.toFloat(), p)
+        canvas.drawLine(0f, size * 0.65f, size.toFloat(), size * 0.65f, p)
         return bmp
     }
 
     private fun createSkyDomeBitmap(): Bitmap {
-        val w = 256
+        val w = 512
+        val h = 512
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint()
+        canvas.drawColor(Color.BLACK)
+        val rng = Random(777)
+        for (i in 0 until 320) {
+            p.color = Color.argb(110 + rng.nextInt(145), 225, 235, 255)
+            canvas.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h * 0.56f, 0.8f + rng.nextFloat() * 1.1f, p)
+        }
+        return bmp
+    }
+
+    private fun createRadialGlowBitmap(): Bitmap {
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = RadialGradient(
+            size / 2f, size / 2f, size / 2f,
+            intArrayOf(
+                Color.argb(255, 255, 255, 255),
+                Color.argb(175, 255, 255, 255),
+                Color.argb(48, 255, 255, 255),
+                Color.argb(0, 255, 255, 255)
+            ),
+            floatArrayOf(0f, 0.25f, 0.65f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        return bmp
+    }
+
+    private fun createVolumetricBeamBitmap(): Bitmap {
+        val w = 128
         val h = 256
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -247,22 +415,114 @@ class TextureAtlas {
         p.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
             intArrayOf(
-                Color.rgb(4, 6, 16),
-                Color.rgb(12, 10, 34),
-                Color.rgb(36, 14, 58),
-                Color.rgb(16, 32, 62)
+                Color.argb(200, 255, 255, 255),
+                Color.argb(85, 255, 255, 255),
+                Color.argb(0, 255, 255, 255)
             ),
-            floatArrayOf(0f, 0.45f, 0.80f, 1f),
+            floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-        p.shader = null
+        p.shader = LinearGradient(
+            0f, 0f, w.toFloat(), 0f,
+            intArrayOf(Color.TRANSPARENT, Color.argb(140, 255, 255, 255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        return bmp
+    }
 
-        // Stars in upper sky
-        val rng = Random(777)
-        p.color = Color.argb(180, 200, 235, 255)
+    private fun createStorefrontBitmap(): Bitmap {
+        val w = 512
+        val h = 256
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // Realistic masonry / charcoal granite street-level shop facade
+        canvas.drawColor(Color.rgb(34, 34, 38))
+
+        // Masonry joints
+        p.color = Color.argb(65, 16, 16, 18)
+        for (row in 0 until h step 18) {
+            canvas.drawLine(0f, row.toFloat(), w.toFloat(), row.toFloat(), p)
+        }
+
+        // Warm lit restaurant / boutique display windows + recessed reflections
+        for (i in 0 until 4) {
+            val x0 = 20f + i * 120f
+            p.color = if (i % 2 == 0) Color.argb(215, 245, 206, 145) else Color.argb(200, 175, 215, 238)
+            canvas.drawRect(x0, 74f, x0 + 96f, 224f, p)
+            p.color = Color.argb(150, 24, 24, 28)
+            canvas.drawRect(x0 + 5f, 164f, x0 + 91f, 218f, p)
+            p.color = Color.argb(95, 255, 255, 255)
+            canvas.drawRect(x0 + 8f, 78f, x0 + 26f, 150f, p)
+        }
+
+        // Clean GTA-style neighborhood storefront awning fascia
+        p.color = Color.rgb(22, 24, 28)
+        canvas.drawRect(12f, 14f, w - 12f, 58f, p)
+        p.color = Color.rgb(235, 210, 162)
+        p.textSize = 24f
+        p.isFakeBoldText = true
+        canvas.drawText("BISTRO 24H  •  PAWN  •  AUTO CARE", 28f, 44f, p)
+        return bmp
+    }
+
+    private fun createNpcOutfitBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint()
+        // Natural cotton/denim fabric base
+        canvas.drawColor(Color.rgb(188, 190, 195))
+        val rng = Random(321)
+        for (i in 0 until 1200) {
+            val v = 145 + rng.nextInt(55)
+            p.color = Color.argb(38, v, v, v)
+            canvas.drawRect(rng.nextFloat() * size, rng.nextFloat() * size, rng.nextFloat() * size + 5f, rng.nextFloat() * size + 2f, p)
+        }
+        // Realistic belt, collar & jacket seam
+        p.color = Color.rgb(72, 68, 65)
+        canvas.drawRect(0f, size * 0.62f, size.toFloat(), size * 0.72f, p)
+        p.color = Color.rgb(110, 112, 118)
+        p.strokeWidth = 4f
+        canvas.drawLine(size * 0.5f, 0f, size * 0.5f, size.toFloat(), p)
+        return bmp
+    }
+
+    private fun createFoliageBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        canvas.drawColor(Color.TRANSPARENT)
+        val rng = Random(515)
         for (i in 0 until 120) {
-            canvas.drawCircle(rng.nextFloat() * w, rng.nextFloat() * h * 0.55f, 1.1f, p)
+            val ang = rng.nextFloat() * 6.28f
+            val dist = rng.nextFloat() * 88f
+            val cx = size / 2f + kotlin.math.cos(ang) * dist
+            val cy = size / 2f + kotlin.math.sin(ang) * dist
+            val g = 75 + rng.nextInt(70)
+            p.color = Color.argb(235, 34 + rng.nextInt(25), g, 32 + rng.nextInt(22))
+            canvas.drawCircle(cx, cy, 14f + rng.nextFloat() * 18f, p)
+        }
+        return bmp
+    }
+
+    private fun createBarkBitmap(): Bitmap {
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val p = Paint()
+        canvas.drawColor(Color.rgb(64, 52, 42))
+        val rng = Random(616)
+        for (i in 0 until 220) {
+            val v = 35 + rng.nextInt(40)
+            p.color = Color.argb(140, v + 14, v + 6, v)
+            val x = rng.nextFloat() * size
+            canvas.drawRect(x, rng.nextFloat() * size, x + 3f, rng.nextFloat() * size + 24f, p)
         }
         return bmp
     }
