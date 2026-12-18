@@ -1,0 +1,6 @@
+{
+  "name": "Neon Graves",
+  "description": "Open-world 3D cyberpunk crime and flying-car action RPG with multiple factions and branching story choices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
